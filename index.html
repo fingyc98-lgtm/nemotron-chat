@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Nemotron Chat</title>
+<meta name="description" content="Chat s AI Nemotron zdarma přes OpenRouter – text i fotky.">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nemotron">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f7f6f2;--side:#efeee9;--surf:#ffffff;--surf2:#ecebe6;--line:#e1e0da;
+  --ink:#1c1d1f;--ink2:#3a3b3f;--mute:#7b7c82;--acc:#4f8f1f;--acc-ink:#ffffff;--acc-soft:rgba(79,143,31,.12);
+  --user:#e9e8e2;--code:#f1f0eb;--danger:#c4372d;--shadow:0 10px 40px rgba(20,20,20,.12);
+  --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17181b;--side:#111214;--surf:#222327;--surf2:#2a2b30;--line:#2f3035;
+  --ink:#ececee;--ink2:#c9cacf;--mute:#8f9198;--acc:#96de5c;--acc-ink:#10210a;--acc-soft:rgba(150,222,92,.12);
+  --user:#2a2b30;--code:#111214;--danger:#ff7b6e;--shadow:0 10px 40px rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overscroll-behavior:none}
+body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,textarea,select{font:inherit;color:inherit}
+svg{display:block}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+#app{display:flex;height:100dvh;height:100svh;height:100dvh}
+
+/* --- postranní panel --- */
+#side{width:288px;flex:none;background:var(--side);display:flex;flex-direction:column;border-right:1px solid var(--line);
+  padding-top:var(--sat);padding-left:var(--sal);z-index:30;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.brand{display:flex;align-items:center;gap:10px;padding:16px 16px 10px;font-weight:650;font-size:17px;letter-spacing:-.01em}
+.brand img{width:28px;height:28px;border-radius:8px}
+.side-new{display:flex;align-items:center;gap:10px;margin:4px 10px 8px;padding:11px 12px;border-radius:12px;font-weight:550;font-size:15px}
+.side-new:hover,.side-new:active{background:var(--surf2)}
+.side-new .dot{width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center}
+.side-new .dot .ic{width:18px;height:18px;stroke-width:2.4}
+.search{margin:0 12px 8px;position:relative}
+.search input{width:100%;border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:9px 12px 9px 36px;font-size:16px;outline:none}
+.search input:focus{border-color:var(--acc)}
+.search .ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mute)}
+#convs{flex:1;overflow-y:auto;padding:4px 8px 12px;-webkit-overflow-scrolling:touch}
+.grp{font-size:12.5px;color:var(--mute);font-weight:600;padding:14px 10px 6px}
+.conv{display:flex;align-items:center;gap:4px;border-radius:10px;padding:0 4px 0 12px;min-height:42px;font-size:15px;color:var(--ink2)}
+.conv:hover{background:var(--surf2)}
+.conv.on{background:var(--surf2);color:var(--ink);font-weight:550}
+.conv .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 0}
+.conv .x{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--mute);opacity:0}
+.conv:hover .x,.conv.on .x{opacity:1}
+.conv .x .ic{width:17px;height:17px}
+.side-foot{border-top:1px solid var(--line);padding:8px 10px calc(8px + var(--sab))}
+.side-foot button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 10px;border-radius:10px;font-size:15px;color:var(--ink2)}
+.side-foot button:hover{background:var(--surf2)}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .3s;z-index:25}
+
+/* --- hlavní část --- */
+main{flex:1;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;gap:4px;padding:calc(6px + var(--sat)) calc(8px + var(--sar)) 6px calc(8px + var(--sal));
+  background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.6) blur(16px);-webkit-backdrop-filter:saturate(1.6) blur(16px);
+  position:absolute;top:0;left:0;right:0;z-index:10}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--ink2);flex:none}
+.ib:hover,.ib:active{background:var(--surf2)}
+#menuBtn{display:none}
+.pill{margin:0 auto;display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;font-weight:600;font-size:16px;max-width:70%}
+.pill:hover,.pill:active{background:var(--surf2)}
+.pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill .ic{width:16px;height:16px;color:var(--mute);flex:none}
+#scroll{flex:1;overflow-y:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-top:calc(60px + var(--sat));scroll-behavior:auto}
+.col{max-width:760px;margin:0 auto;padding:0 calc(18px + var(--sar)) 0 calc(18px + var(--sal))}
+#thread{padding-bottom:24px}
+
+/* uvítání */
+.hello{min-height:calc(100% - 20px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px 0 40px}
+.hello img{width:64px;height:64px;border-radius:18px;box-shadow:var(--shadow);margin-bottom:22px}
+.hello h1{font-size:clamp(26px,6vw,34px);line-height:1.15;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
+.hello p{color:var(--mute);margin:0 0 26px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;max-width:560px}
+.chip{text-align:left;border:1px solid var(--line);background:var(--surf);border-radius:16px;padding:12px 14px;font-size:14.5px;line-height:1.35;color:var(--ink2);transition:transform .15s,border-color .15s}
+.chip b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+.chip:hover{border-color:var(--acc)}.chip:active{transform:scale(.98)}
+
+/* zprávy */
+.m{margin:22px 0;animation:in .28s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.m.u{display:flex;flex-direction:column;align-items:flex-end}
+.m.u .b{background:var(--user);padding:10px 16px;border-radius:20px 20px 6px 20px;max-width:86%;white-space:pre-wrap;overflow-wrap:anywhere}
+.imgs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:6px;max-width:86%}
+.imgs img{width:auto;max-width:200px;max-height:200px;border-radius:16px;cursor:zoom-in;object-fit:cover}
+.m.a .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px;font-weight:550}
+.m.a .who img{width:22px;height:22px;border-radius:6px}
+.b{overflow-wrap:anywhere}
+.m.a .b>*:first-child{margin-top:0}.m.a .b>*:last-child{margin-bottom:0}
+.b p{margin:0 0 .8em}
+.b h1,.b h2,.b h3,.b h4{line-height:1.3;margin:1.2em 0 .5em;font-weight:650}
+.b h1{font-size:1.3em}.b h2{font-size:1.18em}.b h3,.b h4{font-size:1.05em}
+.b ul,.b ol{margin:0 0 .8em;padding-left:1.4em}.b li{margin:.25em 0}
+.b a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.b blockquote{margin:0 0 .8em;padding-left:14px;border-left:3px solid var(--line);color:var(--ink2)}
+.b code{font:13.5px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:var(--code);padding:2px 6px;border-radius:6px}
+.b pre{position:relative;background:var(--code);border:1px solid var(--line);border-radius:14px;padding:14px;overflow-x:auto;margin:0 0 .8em}
+.b pre code{background:none;padding:0;font-size:13px}
+.b pre .cp{position:absolute;top:6px;right:6px;font-size:12px;padding:4px 9px;border-radius:8px;background:var(--surf2);color:var(--mute)}
+.b table{border-collapse:collapse;margin:0 0 .8em;display:block;overflow-x:auto;font-size:14.5px}
+.b th,.b td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.b hr{border:0;border-top:1px solid var(--line);margin:1.2em 0}
+.think{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.think summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--surf2);font-weight:550}
+.think summary::-webkit-details-marker{display:none}
+.think summary .ic{width:15px;height:15px;transition:transform .2s}
+.think[open] summary .ic{transform:rotate(90deg)}
+.think div{white-space:pre-wrap;padding:10px 0 2px 14px;border-left:2px solid var(--line);margin:8px 0 0 10px;font-size:13.5px;line-height:1.55}
+.live .think summary span{background:linear-gradient(90deg,var(--mute) 30%,var(--ink) 50%,var(--mute) 70%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 1.6s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.dots{display:inline-flex;gap:5px;padding:8px 0}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:dt 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dt{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.err{display:flex;gap:10px;align-items:flex-start;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent);border-radius:12px;padding:10px 12px;font-size:14.5px;margin-top:6px}
+.acts{display:flex;gap:2px;margin-top:6px;margin-left:-8px;color:var(--mute)}
+.acts button{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+.acts button:hover{background:var(--surf2);color:var(--ink)}
+.acts .ic{width:18px;height:18px}
+.acts .md{font-size:12px;align-self:center;margin-left:6px}
+
+/* psací pole */
+.dock{padding:0 calc(12px + var(--sar)) calc(10px + var(--sab)) calc(12px + var(--sal));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.composer{max-width:760px;margin:0 auto;background:var(--surf);border:1px solid var(--line);border-radius:26px;padding:8px;box-shadow:0 4px 24px rgba(0,0,0,.08);transition:border-color .2s}
+.composer.drag,.composer:focus-within{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+#thumbs{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 8px}
+#thumbs:empty{display:none}
+.th{position:relative;flex:none}
+.th img{width:64px;height:64px;object-fit:cover;border-radius:14px;display:block}
+.th button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.th button .ic{width:13px;height:13px;stroke-width:2.6}
+#input{display:block;width:100%;border:0;outline:0;background:transparent;resize:none;font-size:16px;line-height:1.5;padding:6px 10px 4px;max-height:40vh}
+#input::placeholder{color:var(--mute)}
+.crow{display:flex;align-items:center;gap:4px}
+.crow .sp{flex:1}
+.cbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}
+.cbtn:hover{background:var(--surf2)}
+#send{background:var(--acc);color:var(--acc-ink);transition:opacity .15s,transform .1s}
+#send:active{transform:scale(.94)}
+#send:disabled{opacity:.3;cursor:default}
+#send .ic{stroke-width:2.4}
+.note{text-align:center;font-size:11.5px;color:var(--mute);margin:7px 0 0}
+
+/* vyjíždějící okna */
+.sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;visibility:hidden}
+.sheet.open{visibility:visible}
+.sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .28s}
+.sheet.open .bd{opacity:1}
+.sheet .pn{position:relative;width:100%;max-width:520px;max-height:90dvh;overflow-y:auto;background:var(--surf);border-radius:24px 24px 0 0;
+  padding:8px 20px calc(20px + var(--sab));transform:translateY(100%);transition:transform .34s cubic-bezier(.2,.8,.2,1);box-shadow:var(--shadow)}
+.sheet.open .pn{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 14px}
+.pn h2{font-size:20px;letter-spacing:-.01em;margin:4px 0 4px;font-weight:650}
+.pn .sub{color:var(--mute);font-size:14.5px;margin:0 0 16px}
+.opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;border-radius:14px}
+.opt:hover{background:var(--surf2)}
+.opt .tx{flex:1}.opt b{display:block;font-weight:600}.opt small{color:var(--mute);font-size:13.5px}
+.opt .ck{width:22px;height:22px;color:var(--acc);opacity:0}.opt.on .ck{opacity:1}
+.tag{display:inline-block;font-size:11px;font-weight:650;padding:1px 7px;border-radius:999px;background:var(--acc-soft);color:var(--acc);margin-left:6px;vertical-align:1px}
+label.f{display:block;font-size:13.5px;font-weight:600;color:var(--ink2);margin:16px 0 6px}
+.fi{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;font-size:16px;outline:none}
+.fi:focus{border-color:var(--acc)}
+textarea.fi{resize:vertical;min-height:84px;line-height:1.45}
+.hint{font-size:13px;color:var(--mute);margin-top:6px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border-radius:14px;font-weight:650;font-size:16px;margin-top:18px}
+.btn.pri{background:var(--acc);color:var(--acc-ink)}
+.btn.sec{background:var(--surf2)}
+.btn.dan{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+.btn:disabled{opacity:.5}
+.steps{counter-reset:s;list-style:none;padding:0;margin:4px 0 0}
+.steps li{counter-increment:s;display:flex;gap:12px;margin:12px 0;font-size:15px;line-height:1.45}
+.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc-soft);color:var(--acc);font-weight:700;font-size:13.5px;display:grid;place-items:center}
+.steps a{color:var(--acc);font-weight:600}
+.warn{font-size:13px;color:var(--mute);background:var(--surf2);border-radius:12px;padding:10px 12px;margin-top:16px;line-height:1.45}
+.msg{font-size:14px;margin-top:10px;min-height:1.2em}
+.msg.ok{color:var(--acc)}.msg.bad{color:var(--danger)}
+
+#viewer{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center}
+#viewer.open{display:flex}
+#viewer img{max-width:100vw;max-height:100dvh;object-fit:contain}
+#toast{position:fixed;left:50%;bottom:calc(110px + var(--sab));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:550;opacity:0;pointer-events:none;transition:.25s;z-index:70}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (min-width:861px){.sheet{align-items:center}.sheet .pn{border-radius:24px;transform:translateY(20px) scale(.98);opacity:0;transition:.25s}.sheet.open .pn{opacity:1;transform:none}.grab{display:none}}
+@media (max-width:860px){
+  #side{position:fixed;top:0;bottom:0;left:0;transform:translateX(-105%);box-shadow:var(--shadow);width:min(86vw,320px)}
+  body.nav #side{transform:none}
+  body.nav #scrim{opacity:1;pointer-events:auto}
+  #menuBtn{display:grid}
+  .chips{grid-template-columns:minmax(0,1fr)}
+  .chip:nth-child(n+4){display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3v5.5h-5.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/></symbol>
+</svg>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand"><img src="icon-192.png" alt="">Nemotron</div>
+    <button class="side-new" id="sideNew"><span class="dot"><svg class="ic"><use href="#i-plus"/></svg></span>Nový chat</button>
+    <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Hledat v chatech" autocomplete="off"></div>
+    <nav id="convs"></nav>
+    <div class="side-foot"><button id="setBtn"><svg class="ic"><use href="#i-gear"/></svg>Nastavení</button></div>
+  </aside>
+  <div id="scrim"></div>
+  <main>
+    <header class="top">
+      <button class="ib" id="menuBtn" aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <button class="pill" id="modelBtn"><span id="modelName">Nemotron</span><svg class="ic"><use href="#i-down"/></svg></button>
+      <button class="ib" id="newBtn" aria-label="Nový chat"><svg class="ic"><use href="#i-new"/></svg></button>
+    </header>
+    <div id="scroll"><div class="col" id="thread"></div></div>
+    <div class="dock">
+      <div class="composer" id="composer">
+        <div id="thumbs"></div>
+        <textarea id="input" rows="1" placeholder="Napiš zprávu…" enterkeyhint="send"></textarea>
+        <div class="crow">
+          <button class="cbtn" id="attach" aria-label="Přidat fotku"><svg class="ic"><use href="#i-img"/></svg></button>
+          <span class="sp"></span>
+          <button class="cbtn" id="send" aria-label="Odeslat" disabled><svg class="ic"><use href="#i-up"/></svg></button>
+        </div>
+      </div>
+      <p class="note">AI se může plést. Neposílej nic osobního – zprávy u verze zdarma ukládá NVIDIA.</p>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </div>
+  </main>
+</div>
+
+<!-- výběr modelu -->
+<div class="sheet" id="shModel"><div class="bd"></div><div class="pn">
+  <div class="grab"></div>
+  <h2>Model</h2>
+  <p class="sub">Všechny jsou zdarma. Při přidání fotky se sám přepne na model, který vidí obrázky.</p>
+  <div id="modelList"></div>
+</div></div>
+
+<!-- nastavení -->
+<div class="sheet" id="shSet"><div class="bd"></div><div class="pn">
+  <div class="grab"></div>
+  <h2>Nastavení</h2>
+  <p class="sub">Vše se ukládá jen v tomto zařízení.</p>
+  <label class="f" for="setName">Jak ti mám říkat</label>
+  <input class="fi" id="setName" placeholder="Např. Honzo" autocomplete="off">
+  <label class="f" for="setSys">Vlastní pokyny pro AI</label>
+  <textarea class="fi" id="setSys" placeholder="Např. Odpovídej stručně a česky."></textarea>
+  <label class="f" for="setKey">Klíč OpenRouter</label>
+  <input class="fi" id="setKey" type="password" placeholder="sk-or-v1-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="hint">Klíč získáš zdarma na <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener" style="color:var(--acc)">openrouter.ai</a>.</div>
+  <div class="msg" id="setMsg"></div>
+  <button class="btn pri" id="setSave">Uložit</button>
+  <button class="btn dan" id="setWipe">Smazat všechny chaty</button>
+</div></div>
+
+<!-- první spuštění -->
+<div class="sheet" id="shKey"><div class="bd"></div><div class="pn">
+  <div class="grab"></div>
+  <h2>Vítej v Nemotron Chatu</h2>
+  <p class="sub">Chat s AI zdarma. Stačí jednou vložit vlastní klíč (2 minuty):</p>
+  <ol class="steps">
+    <li><span>Otevři <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">openrouter.ai/settings/keys</a> a přihlas se (třeba účtem Google).</span></li>
+    <li><span>Klepni na <b>Create API Key</b>, pojmenuj ho a u <b>Credit limit</b> zadej <b>0</b>.</span></li>
+    <li><span>Klíč (začíná <b>sk-or-v1-</b>) zkopíruj a vlož sem:</span></li>
+  </ol>
+  <input class="fi" id="keyIn" type="password" placeholder="sk-or-v1-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="msg" id="keyMsg"></div>
+  <button class="btn pri" id="keySave">Začít chatovat</button>
+  <div class="warn">Klíč zůstává jen v tomto telefonu. U modelů zdarma NVIDIA zprávy a fotky ukládá a může na nich trénovat – neposílej doklady, hesla ani soukromé fotky.</div>
+</div></div>
+
+<div id="viewer"><img alt=""></div>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" defer></script>
+<script>
+{
+const API = "https://openrouter.ai/api/v1";
+const MODELS = [
+  {id: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron Super VL", desc: "Chytrý a vidí fotky", vision: true, tag: "Výchozí"},
+  {id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "Nemotron Ultra", desc: "Nejsilnější, jen text", vision: false, tag: "Nejchytřejší"},
+  {id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron Lightning", desc: "Rychlé odpovědi, jen text", vision: false},
+  {id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", name: "Nemotron Nano Omni", desc: "Malý, vidí fotky", vision: true},
+];
+const SUGGEST = [
+  ["Vysvětli mi", "jak funguje umělá inteligence, jednoduše"],
+  ["Pomoz mi", "naplánovat víkendový výlet po Česku"],
+  ["Vymysli", "recept z toho, co mám v lednici"],
+  ["Napiš", "milou zprávu k narozeninám kamarádce"],
+];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("nc." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("nc." + k, JSON.stringify(v)); } catch {} },
+};
+const S = {key: store.get("key", ""), model: store.get("model", MODELS[0].id), name: store.get("name", ""), sys: store.get("sys", "")};
+let convs = [], cur = null, pending = [], ctrl = null;
+const modelOf = id => MODELS.find(m => m.id === id) || MODELS[0];
+const icon = (n, cls = "ic") => `<svg class="${cls}"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- úložiště chatů (IndexedDB) ---------- */
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("nemotron-chat", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("convs", {keyPath: "id"});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbp;
+}
+async function tx(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction("convs", mode); const r = fn(t.objectStore("convs"));
+    t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error);
+  });
+}
+const save = c => tx("readwrite", s => s.put(c)).catch(e => toast("Uložení selhalo: " + e.message));
+const remove = id => tx("readwrite", s => s.delete(id)).catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------- markdown ---------- */
+function md(src) {
+  if (window.marked && window.DOMPurify) {
+    const html = marked.parse(src, {breaks: true, gfm: true});
+    return DOMPurify.sanitize(html, {ADD_ATTR: ["target"]});
+  }
+  return esc(src).replace(/\n/g, "<br>");
+}
+function enhance(el) {
+  el.querySelectorAll("a").forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
+  el.querySelectorAll("pre").forEach(p => {
+    if (p.querySelector(".cp")) return;
+    const b = document.createElement("button"); b.className = "cp"; b.textContent = "Kopírovat";
+    b.onclick = () => copy(p.querySelector("code")?.innerText || p.innerText, b);
+    p.appendChild(b);
+  });
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  if (btn && btn.classList.contains("cp")) { btn.textContent = "Zkopírováno"; setTimeout(() => btn.textContent = "Kopírovat", 1400); }
+  else toast("Zkopírováno");
+}
+let tt;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 1800); }
+
+/* ---------- postranní panel ---------- */
+function dayGroup(ts) {
+  const d = new Date(ts), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (ts >= start) return "Dnes";
+  if (ts >= start - 864e5) return "Včera";
+  if (ts >= start - 7 * 864e5) return "Posledních 7 dní";
+  if (ts >= start - 30 * 864e5) return "Posledních 30 dní";
+  return d.toLocaleDateString("cs-CZ", {month: "long", year: "numeric"});
+}
+function renderSide() {
+  const q = $("q").value.trim().toLowerCase();
+  const list = [...convs].sort((a, b) => b.updated - a.updated)
+    .filter(c => !q || (c.title || "").toLowerCase().includes(q) || c.messages.some(m => (m.text || "").toLowerCase().includes(q)));
+  let html = "", g = "";
+  for (const c of list) {
+    const ng = dayGroup(c.updated);
+    if (ng !== g) { html += `<div class="grp">${esc(ng)}</div>`; g = ng; }
+    html += `<div class="conv${cur && cur.id === c.id ? " on" : ""}" data-id="${esc(c.id)}"><span class="t">${esc(c.title || "Nový chat")}</span><button class="x" data-del="${esc(c.id)}" aria-label="Smazat">${icon("trash")}</button></div>`;
+  }
+  $("convs").innerHTML = html || `<div class="grp">${q ? "Nic nenalezeno" : "Zatím žádné chaty"}</div>`;
+}
+$("convs").onclick = async e => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    e.stopPropagation();
+    if (ctrl) return;
+    const id = del.dataset.del;
+    if (del.dataset.armed) { await remove(id); convs = convs.filter(c => c.id !== id); if (cur && cur.id === id) cur = null; render(); toast("Chat smazán"); }
+    else { del.dataset.armed = 1; del.style.color = "var(--danger)"; del.style.opacity = 1; toast("Klepni znovu pro smazání"); setTimeout(() => { delete del.dataset.armed; del.style.color = ""; }, 2500); }
+    return;
+  }
+  const row = e.target.closest(".conv");
+  if (row && !ctrl) { cur = convs.find(c => c.id === row.dataset.id) || null; nav(false); render(); }
+};
+$("q").oninput = renderSide;
+function nav(open) { document.body.classList.toggle("nav", open); if (open) $("q").blur(); }
+$("menuBtn").onclick = () => nav(true);
+$("scrim").onclick = () => nav(false);
+function newChat() { if (ctrl) return; cur = null; pending = []; renderThumbs(); nav(false); render(); if (matchMedia("(min-width:861px)").matches) $("input").focus(); }
+$("newBtn").onclick = newChat; $("sideNew").onclick = newChat;
+// tah prstem zavře panel
+let sx = null;
+$("side").addEventListener("touchstart", e => sx = e.touches[0].clientX, {passive: true});
+$("side").addEventListener("touchend", e => { if (sx !== null && sx - e.changedTouches[0].clientX > 60) nav(false); sx = null; });
+
+/* ---------- vlákno ---------- */
+function greeting() {
+  const h = new Date().getHours();
+  const g = h < 5 ? "Dobrou noc" : h < 10 ? "Dobré ráno" : h < 18 ? "Dobrý den" : "Dobrý večer";
+  return S.name ? `${g}, ${S.name}` : g;
+}
+function msgHtml(m, i, last) {
+  if (m.role === "user") {
+    const imgs = m.images?.length ? `<div class="imgs">${m.images.map(u => `<img src="${esc(u)}" alt="" data-zoom>`).join("")}</div>` : "";
+    const txt = m.text ? `<div class="b">${esc(m.text)}</div>` : "";
+    return `<div class="m u">${imgs}${txt}</div>`;
+  }
+  const think = m.reasoning ? `<details class="think"><summary>${icon("right")}<span>Přemýšlení</span></summary><div>${esc(m.reasoning)}</div></details>` : "";
+  const err = m.error ? `<div class="err">${icon("alert")}<span>${esc(m.error)}</span></div>` : "";
+  const acts = m.text || m.error ? `<div class="acts">${m.text ? `<button data-copy="${i}" aria-label="Kopírovat">${icon("copy")}</button>` : ""}${last ? `<button data-redo aria-label="Znovu">${icon("redo")}</button>` : ""}<span class="md">${esc(modelOf(m.model).name)}</span></div>` : "";
+  return `<div class="m a"><div class="who"><img src="icon-192.png" alt="">Nemotron</div>${think}<div class="b">${m.text ? md(m.text) : ""}</div>${err}${acts}</div>`;
+}
+function render() {
+  renderSide();
+  const th = $("thread");
+  if (!cur || !cur.messages.length) {
+    th.style.height = "100%";
+    th.innerHTML = `<div class="hello"><img src="icon-192.png" alt=""><h1>${esc(greeting())}</h1><p>Na co se chceš zeptat? Můžeš poslat i fotku.</p>
+      <div class="chips">${SUGGEST.map(([a, b]) => `<button class="chip" data-s="${esc(a + " " + b)}"><b>${esc(a)}</b>${esc(b)}</button>`).join("")}</div></div>`;
+  } else {
+    th.style.height = "";
+    th.innerHTML = cur.messages.map((m, i) => msgHtml(m, i, i === cur.messages.length - 1 && m.role === "assistant")).join("");
+    th.querySelectorAll(".m.a .b").forEach(enhance);
+  }
+  $("modelName").textContent = modelOf(S.model).name;
+  updateSend();
+  toBottom(true);
+}
+$("thread").onclick = e => {
+  const z = e.target.closest("[data-zoom]"); if (z) { $("viewer").firstChild.src = z.src; $("viewer").classList.add("open"); return; }
+  const s = e.target.closest("[data-s]"); if (s) { $("input").value = s.dataset.s; grow(); $("input").focus(); return; }
+  const c = e.target.closest("[data-copy]"); if (c) { copy(cur.messages[+c.dataset.copy].text); return; }
+  if (e.target.closest("[data-redo]") && !ctrl) { cur.messages.pop(); run(); }
+};
+$("viewer").onclick = () => $("viewer").classList.remove("open");
+let stick = true;
+$("scroll").addEventListener("scroll", () => { const s = $("scroll"); stick = s.scrollHeight - s.scrollTop - s.clientHeight < 80; }, {passive: true});
+function toBottom(force) { const s = $("scroll"); if (force || stick) s.scrollTop = s.scrollHeight; }
+
+/* ---------- výběr modelu ---------- */
+function openSheet(id) { $(id).classList.add("open"); }
+function closeSheet(id) { $(id).classList.remove("open"); }
+document.querySelectorAll(".sheet .bd").forEach(b => b.onclick = () => { if (b.parentElement.id !== "shKey" || S.key) closeSheet(b.parentElement.id); });
+$("modelBtn").onclick = () => {
+  $("modelList").innerHTML = MODELS.map(m => `<button class="opt${m.id === S.model ? " on" : ""}" data-m="${esc(m.id)}"><span class="tx"><b>${esc(m.name)}${m.tag ? `<span class="tag">${esc(m.tag)}</span>` : ""}</b><small>${esc(m.desc)}</small></span>${icon("check", "ic ck")}</button>`).join("");
+  openSheet("shModel");
+};
+$("modelList").onclick = e => {
+  const b = e.target.closest("[data-m]"); if (!b) return;
+  S.model = b.dataset.m; store.set("model", S.model); $("modelName").textContent = modelOf(S.model).name; closeSheet("shModel");
+};
+
+/* ---------- nastavení a klíč ---------- */
+async function checkKey(key) {
+  const r = await fetch(API + "/key", {headers: {Authorization: "Bearer " + key}});
+  if (r.status === 401) throw new Error("Klíč není platný. Zkontroluj, že je zkopírovaný celý.");
+  if (!r.ok) throw new Error("OpenRouter teď neodpovídá (" + r.status + "). Zkus to za chvíli.");
+}
+async function saveKey(inputId, msgId, btn) {
+  const key = $(inputId).value.trim(), msg = $(msgId);
+  if (!key) { msg.className = "msg bad"; msg.textContent = "Vlož klíč."; return false; }
+  btn.disabled = true; msg.className = "msg"; msg.textContent = "Ověřuji klíč…";
+  try { await checkKey(key); } catch (e) { msg.className = "msg bad"; msg.textContent = e.message; btn.disabled = false; return false; }
+  S.key = key; store.set("key", key); msg.className = "msg ok"; msg.textContent = "Klíč funguje."; btn.disabled = false; return true;
+}
+$("keySave").onclick = async () => { if (await saveKey("keyIn", "keyMsg", $("keySave"))) { closeSheet("shKey"); render(); } };
+$("setBtn").onclick = () => {
+  $("setName").value = S.name; $("setSys").value = S.sys; $("setKey").value = S.key; $("setMsg").textContent = "";
+  nav(false); openSheet("shSet");
+};
+$("setSave").onclick = async () => {
+  if ($("setKey").value.trim() !== S.key && !(await saveKey("setKey", "setMsg", $("setSave")))) return;
+  S.name = $("setName").value.trim(); S.sys = $("setSys").value.trim();
+  store.set("name", S.name); store.set("sys", S.sys); closeSheet("shSet"); render(); toast("Uloženo");
+};
+$("setWipe").onclick = async e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Opravdu smazat vše? Klepni znovu"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Smazat všechny chaty"; }, 3000); return; }
+  await tx("readwrite", s => s.clear()).catch(() => {}); convs = []; cur = null; closeSheet("shSet"); render(); toast("Vše smazáno");
+};
+
+/* ---------- fotky ---------- */
+function shrink(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1600, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.86));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Tenhle obrázek nejde načíst.")); };
+    img.src = url;
+  });
+}
+async function addFiles(files) {
+  const imgs = [...files].filter(f => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+  const room = 6 - pending.length;
+  if (imgs.length > room) toast("Nejvíc 6 fotek naráz");
+  for (const f of imgs.slice(0, room)) { try { pending.push(await shrink(f)); } catch (e) { toast(e.message); } }
+  if (pending.length && !modelOf(S.model).vision) { S.model = MODELS[0].id; store.set("model", S.model); $("modelName").textContent = modelOf(S.model).name; toast("Přepnuto na model, který vidí fotky"); }
+  renderThumbs(); updateSend();
+}
+function renderThumbs() {
+  $("thumbs").innerHTML = pending.map((u, i) => `<div class="th"><img src="${esc(u)}" alt=""><button data-rm="${i}" aria-label="Odebrat">${icon("x")}</button></div>`).join("");
+}
+$("thumbs").onclick = e => { const b = e.target.closest("[data-rm]"); if (b) { pending.splice(+b.dataset.rm, 1); renderThumbs(); updateSend(); } };
+$("attach").onclick = () => $("file").click();
+$("file").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); addFiles(f); } });
+const comp = $("composer");
+document.addEventListener("dragover", e => { e.preventDefault(); comp.classList.add("drag"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) comp.classList.remove("drag"); });
+document.addEventListener("drop", e => { e.preventDefault(); comp.classList.remove("drag"); addFiles(e.dataTransfer.files); });
+
+/* ---------- psaní ---------- */
+const input = $("input");
+const touch = matchMedia("(pointer:coarse)").matches;
+function grow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.4) + "px"; updateSend(); }
+input.addEventListener("input", grow);
+input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); send(); } });
+$("send").onclick = () => ctrl ? ctrl.abort() : send();
+function updateSend() {
+  const b = $("send");
+  if (ctrl) { b.innerHTML = icon("stop"); b.disabled = false; b.setAttribute("aria-label", "Zastavit"); }
+  else { b.innerHTML = icon("up"); b.disabled = !input.value.trim() && !pending.length; b.setAttribute("aria-label", "Odeslat"); }
+}
+
+/* ---------- odeslání ---------- */
+function apiMessages(model) {
+  const vis = modelOf(model).vision, out = [];
+  let sys = "You are Nemotron, a helpful, friendly and precise assistant. Always answer in the language the user writes in. Use Markdown when it helps readability.";
+  if (S.name) sys += ` The user's name is ${S.name}.`;
+  if (S.sys) sys += "\nUser's custom instructions:\n" + S.sys;
+  out.push({role: "system", content: sys});
+  for (const m of cur.messages) {
+    if (m.role === "user") {
+      if (vis && m.images?.length) {
+        const c = m.images.map(u => ({type: "image_url", image_url: {url: u}}));
+        c.unshift({type: "text", text: m.text || "Describe this image."});
+        out.push({role: "user", content: c});
+      } else out.push({role: "user", content: (m.images?.length ? `[${m.images.length} image(s) attached, but the current model cannot see images]\n` : "") + (m.text || "")});
+    } else if (m.text) out.push({role: "assistant", content: m.text});
+  }
+  return out;
+}
+function send() {
+  const text = input.value.trim();
+  if (ctrl || (!text && !pending.length)) return;
+  if (!S.key) { openSheet("shKey"); return; }
+  if (!cur) { cur = {id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(), title: "", messages: [], updated: Date.now()}; convs.push(cur); }
+  if (!cur.title) cur.title = (text || "Fotka").replace(/\s+/g, " ").slice(0, 60);
+  cur.messages.push({role: "user", text, images: pending, ts: Date.now()});
+  pending = []; renderThumbs(); input.value = ""; grow();
+  if (touch) input.blur();
+  run();
+}
+function friendly(status, raw) {
+  if (status === 401) return "Klíč OpenRouter není platný. Oprav ho v Nastavení.";
+  if (status === 402) return "OpenRouter hlásí nedostatek kreditu. U modelů zdarma by to nemělo nastat – zkus jiný model.";
+  if (status === 429) return "Limit zdarma je teď vyčerpaný. Počkej minutu, nebo zkus jiný model.";
+  if (status === 413) return "Zpráva je moc velká – zkus méně fotek.";
+  if (status >= 500) return "Model je teď přetížený. Zkus to znovu nebo jiný model.";
+  return raw || "Něco se pokazilo (" + status + ").";
+}
+async function run() {
+  const model = S.model, bot = {role: "assistant", text: "", reasoning: "", model, ts: Date.now()};
+  const msgs = apiMessages(model);
+  cur.messages.push(bot); cur.updated = Date.now();
+  render(); stick = true;
+  const th = $("thread"); th.lastElementChild.remove();
+  const el = document.createElement("div"); el.className = "m a live";
+  el.innerHTML = `<div class="who"><img src="icon-192.png" alt="">Nemotron</div><div class="b"><span class="dots"><i></i><i></i><i></i></span></div>`;
+  th.appendChild(el); toBottom(true);
+  const body = el.querySelector(".b");
+  let thinkEl = null, raf = 0;
+  const paint = () => { raf = 0; if (bot.text) { body.innerHTML = md(bot.text); } if (thinkEl) thinkEl.lastChild.textContent = bot.reasoning; toBottom(); };
+  ctrl = new AbortController(); updateSend();
+  try {
+    const r = await fetch(API + "/chat/completions", {
+      method: "POST", signal: ctrl.signal,
+      headers: {"Authorization": "Bearer " + S.key, "Content-Type": "application/json", "X-Title": "Nemotron Chat"},
+      body: JSON.stringify({model, messages: msgs, stream: true}),
+    });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error(j.error?.message || ""), {status: r.status}); }
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const {value, done} = await rd.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+        let j; try { j = JSON.parse(data); } catch { continue; }
+        if (j.error) throw Object.assign(new Error(j.error.message || "Chyba modelu"), {status: j.error.code});
+        const d = j.choices?.[0]?.delta || {};
+        if (d.reasoning) {
+          bot.reasoning += d.reasoning;
+          if (!thinkEl) { thinkEl = document.createElement("details"); thinkEl.className = "think"; thinkEl.innerHTML = `<summary>${icon("right")}<span>Přemýšlí…</span></summary><div></div>`; el.insertBefore(thinkEl, body); }
+        }
+        if (d.content) bot.text += d.content;
+      }
+      if (!raf) raf = requestAnimationFrame(paint);
+    }
+    if (!bot.text) bot.error = "Model nevrátil odpověď. Zkus to znovu (↻) nebo jiný model.";
+  } catch (e) {
+    if (e.name === "AbortError") { if (!bot.text) bot.error = "Zastaveno."; }
+    else if (e instanceof TypeError) bot.error = "Není připojení k internetu, nebo OpenRouter neodpovídá.";
+    else bot.error = friendly(typeof e.status === "number" ? e.status : 0, e.message);
+  }
+  if (raf) cancelAnimationFrame(raf);
+  ctrl = null; cur.updated = Date.now();
+  await save(cur);
+  render();
+}
+
+/* ---------- start ---------- */
+tx("readonly", s => s.getAll()).then(all => { convs = all || []; render(); }).catch(() => render());
+render();
+if (!S.key) openSheet("shKey");
+// knihovny pro formátování dorazí později – překreslit
+window.addEventListener("load", () => { if (cur && cur.messages.length && !ctrl) render(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
